@@ -17,7 +17,7 @@ OUTPUT_DIR = "public"
 OUTPUT_TSV_PATH = os.path.join(OUTPUT_DIR, "huntsville_trucks_google_feed.tsv")
 
 GOOGLE_HEADERS = [
-    "id", "vin", "google_product_category", "brand", "model", "year", "trim",
+    "id", "vin", "title", "google_product_category", "brand", "model", "year", "trim",
     "condition", "price", "mileage", "color", "body_style", "drivetrain",
     "image_link", "vehicle_fulfillment(option:store_code)",
     "link_template", "description"
@@ -86,6 +86,12 @@ with open(OUTPUT_TSV_PATH, mode="w", encoding="utf-8", newline="") as out_file:
         cond_raw = (row.get("state_of_vehicle") or row.get("condition") or "USED").strip().lower()
         condition = "new" if cond_raw == "new" else "used"
 
+        year = row.get("year", "").strip()
+        make = row.get("make", "").strip()
+        trim = row.get("trim", "").strip()
+        title_parts = [p for p in (year, make, model, trim) if p]
+        vehicle_title = " ".join(title_parts) or row.get("title", "").strip()
+
         miles = re.sub(r"[^\d]", "", str(row.get("mileage.value", "0"))) or "0"
         body_style = row.get("body_style", "").strip().lower()
         drivetrain = row.get("drivetrain", "").strip().upper()
@@ -94,11 +100,12 @@ with open(OUTPUT_TSV_PATH, mode="w", encoding="utf-8", newline="") as out_file:
         writer.writerow({
             "id": row.get("vehicle_id", vin).strip(),
             "vin": vin,
+            "title": vehicle_title,
             "google_product_category": "916",
-            "brand": row.get("make", "").strip(),
+            "brand": make,
             "model": model,
-            "year": row.get("year", "").strip(),
-            "trim": row.get("trim", "").strip(),
+            "year": year,
+            "trim": trim,
             "condition": condition,
             "price": price,
             "mileage": f"{miles} miles",
@@ -108,7 +115,7 @@ with open(OUTPUT_TSV_PATH, mode="w", encoding="utf-8", newline="") as out_file:
             "image_link": image_url,
             "vehicle_fulfillment(option:store_code)": f"in_store:{STORE_CODE}",
             "link_template": f"{vdp_url}{joiner}store={{store_code}}",
-            "description": clean_description(row.get("description"), row.get("title", ""))
+            "description": clean_description(row.get("description"), vehicle_title)
         })
         exported_count += 1
 
